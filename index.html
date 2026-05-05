@@ -1,0 +1,222 @@
+
+
+
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <title>Insertion Sort Learning Lab</title>
+    <style>
+        :root {
+            --primary: #4a90e2;   /* Biru: Standar */
+            --secondary: #f1c40f; /* Kuning: Kartu yang sedang diambil */
+            --success: #2ecc71;   /* Hijau: Tangan kiri (Sudah Urut) */
+            --danger: #e74c3c;    /* Merah: Membandingkan/Menggeser */
+            --bg: #f8f9fa;
+            --text: #2c3e50;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            width: 100%;
+            max-width: 650px;
+            text-align: center;
+        }
+
+        h1 { margin-bottom: 0.5rem; color: var(--primary); }
+        p { color: #7f8c8d; margin-bottom: 1.5rem; }
+
+        .visualizer {
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            height: 220px;
+            gap: 10px;
+            margin: 20px 0;
+            padding: 15px;
+            background: #fdfdfd;
+            border-bottom: 3px solid #eee;
+        }
+
+        .bar {
+            flex: 1;
+            background-color: var(--primary);
+            border-radius: 6px 6px 0 0;
+            transition: 0.3s all cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            min-width: 35px;
+        }
+
+        .bar span {
+            position: absolute;
+            top: -30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+        /* State: Kartu yang sedang 'diangkat' untuk disisipkan */
+        .active { 
+            background-color: var(--secondary) !important; 
+            transform: translateY(-20px); 
+            box-shadow: 0 5px 15px rgba(241, 196, 15, 0.4);
+        }
+        
+        /* State: Kartu yang sedang dibandingkan di sebelah kiri */
+        .comparing { background-color: var(--danger) !important; }
+        
+        /* State: Bagian tangan kiri yang sudah rapi */
+        .sorted { background-color: var(--success) !important; }
+
+        .info-box {
+            background: #eef2f7;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            min-height: 55px;
+            border-left: 5px solid var(--primary);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.2s;
+            background: var(--primary);
+            color: white;
+        }
+
+        button:hover { opacity: 0.9; transform: translateY(-1px); }
+        button:disabled { background: #bdc3c7; cursor: not-allowed; }
+        
+        input[type=range] { cursor: pointer; }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h1>Lab Insertion Sort</h1>
+        <p>Gaya "Pemain Kartu": Ambil satu, sisipkan ke tempat yang benar!</p>
+
+        <div class="visualizer" id="container"></div>
+
+        <div class="info-box" id="step-info">
+            Siap merapikan kartu? Klik tombol 'Mulai' untuk melihat aksinya.
+        </div>
+
+        <div class="controls">
+            <button id="startBtn" onclick="insertionSort()">Mulai Pengurutan</button>
+            <button onclick="resetData()">Acak Kartu Baru</button>
+            <div style="display: flex; align-items: center; gap: 5px; margin-left: 10px;">
+                <small>Lambat</small>
+                <input type="range" id="speed" min="100" max="1000" value="500" dir="rtl">
+                <small>Cepat</small>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let data = [45, 20, 50, 10, 30, 5];
+        const container = document.getElementById('container');
+        const info = document.getElementById('step-info');
+        const speedInput = document.getElementById('speed');
+        const startBtn = document.getElementById('startBtn');
+
+        function render(activeIdx = -1, compareIdx = -1, sortedLimit = 0) {
+            container.innerHTML = '';
+            data.forEach((val, i) => {
+                const bar = document.createElement('div');
+                bar.className = 'bar';
+                bar.style.height = `${val * 2.8}px`;
+                
+                // Logika Pewarnaan
+                if (i === activeIdx) bar.classList.add('active');
+                else if (i === compareIdx) bar.classList.add('comparing');
+                else if (i <= sortedLimit && activeIdx === -1) bar.classList.add('sorted');
+                else if (i < sortedLimit) bar.classList.add('sorted');
+                
+                bar.innerHTML = `<span>${val}</span>`;
+                container.appendChild(bar);
+            });
+        }
+
+        function resetData() {
+            data = Array.from({length: 7}, () => Math.floor(Math.random() * 55) + 5);
+            info.innerText = "Kartu diacak! Mari kita urutkan seperti pemain pro.";
+            startBtn.disabled = false;
+            render();
+        }
+
+        const sleep = () => new Promise(r => setTimeout(r, 1100 - speedInput.value));
+
+        async function insertionSort() {
+            startBtn.disabled = true;
+            let n = data.length;
+
+            // Elemen pertama (data[0]) dianggap sudah "di tangan"
+            for (let i = 1; i < n; i++) {
+                let key = data[i];
+                let j = i - 1;
+
+                // Visualisasi: Mengambil kartu
+                info.innerHTML = `🃏 Mengambil kartu <b>${key}</b> untuk disisipkan ke kiri...`;
+                render(i, -1, i);
+                await sleep();
+
+                while (j >= 0 && data[j] > key) {
+                    // Visualisasi: Membandingkan dan menggeser
+                    info.innerHTML = `🔎 Apakah <b>${data[j]} > ${key}</b>? Ya! Geser <b>${data[j]}</b> ke kanan.`;
+                    render(i, j, i);
+                    await sleep();
+
+                    data[j + 1] = data[j];
+                    j = j - 1;
+                    
+                    // Render ulang setelah geser (untuk visualisasi data yang sedang diduplikasi saat geser)
+                    render(i, -1, i);
+                    await sleep();
+                }
+
+                // Visualisasi: Menyisipkan kartu
+                data[j + 1] = key;
+                info.innerHTML = `📍 Menyisipkan kartu <b>${key}</b> di posisi yang tepat.`;
+                render(-1, -1, i);
+                await sleep();
+            }
+
+            info.innerHTML = "✨ <b>Selesai!</b> Semua kartu sudah rapi di tanganmu.";
+            render(-1, -1, n);
+        }
+
+        render();
+    </script>
+</body>
+</html>
